@@ -26,10 +26,9 @@ samples/flatcc_monster/      Schema-generated Monster example
 ```
 
 Upstream FlatCC is a **pinned git submodule**, so builds are reproducible.
-The pin currently tracks flatcc `main` at `2920173` (April 2026): upstream
-has not tagged a release since v0.6.1 (2022), and the intervening
-`[0.6.2-pre]` changelog carries relevant fixes (e.g. aligned-alloc failure
-handling, verifier hardening). If upstream tags 0.6.2, move the pin there.
+The pin tracks the upstream **v0.6.3** release tag (`5037998`, July 2026),
+which includes the fixes previously consumed from `main` (e.g. aligned-alloc
+failure handling, verifier hardening) plus a verifier offset fix.
 
 ## Using from a west workspace (recommended)
 
