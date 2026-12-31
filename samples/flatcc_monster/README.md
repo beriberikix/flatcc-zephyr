@@ -44,7 +44,7 @@ west build -t run
 ## Expected output
 
 ```text
-*** Booting Zephyr OS build v4.4.1 ***
+*** Booting Zephyr OS build v4.4.3 ***
 Monster FlatBuffer created: 152 bytes
 PASS: Monster created and verified successfully
 ```
