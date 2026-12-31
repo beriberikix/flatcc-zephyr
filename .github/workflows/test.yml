@@ -5,16 +5,51 @@ on:
     branches: [ main ]
   pull_request:
     branches: [ main ]
+  schedule:
+    # Mondays, every supported Zephyr release plus Zephyr main.
+    - cron: '17 4 * * 1'
   workflow_dispatch:
 
-env:
-  ZEPHYR_REVISION: v4.4.3
-
 jobs:
-  samples:
-    name: Samples (native_sim)
+  # Pull requests and pushes test the latest patch of each supported Zephyr
+  # series. Release branches (release/*) test every supported release, and
+  # scheduled and manual runs add Zephyr main, which is allowed to fail.
+  zephyr_versions:
+    name: Select Zephyr versions
     runs-on: ubuntu-latest
+    outputs:
+      versions: ${{ steps.select.outputs.versions }}
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Select versions
+      id: select
+      env:
+        EVENT: ${{ github.event_name }}
+        HEAD_REF: ${{ github.head_ref }}
+      run: |
+        case "$EVENT:$HEAD_REF" in
+          schedule:*|workflow_dispatch:*) filter='.supported + ["main"]' ;;
+          pull_request:release/*)         filter='.supported' ;;
+          *)                              filter='.latest_patches' ;;
+        esac
+        versions="$(jq -ce "$filter" .github/zephyr-versions.json)"
+        echo "Testing against: $versions"
+        echo "versions=$versions" >> "$GITHUB_OUTPUT"
+
+  samples:
+    name: Samples (native_sim, Zephyr ${{ matrix.zephyr }})
+    runs-on: ubuntu-latest
+    needs: zephyr_versions
+    continue-on-error: ${{ matrix.zephyr == 'main' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        zephyr: ${{ fromJSON(needs.zephyr_versions.outputs.versions) }}
     env:
+      ZEPHYR_REVISION: ${{ matrix.zephyr }}
       ZEPHYR_TOOLCHAIN_VARIANT: host
 
     steps:
@@ -49,6 +84,53 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: twister-results
+        name: twister-results-${{ matrix.zephyr }}
         path: twister-out/
         retention-days: 14
+
+  # Zephyr main may fail without failing the run, so report it as an issue.
+  report_zephyr_main:
+    name: Report Zephyr main failures
+    runs-on: ubuntu-latest
+    needs: [samples]
+    if: >-
+      !cancelled() &&
+      (github.event_name == 'schedule' ||
+       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    permissions:
+      actions: read
+      issues: write
+
+    steps:
+    - name: Open or update the tracking issue
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        TITLE: flatcc-zephyr CI fails on Zephyr main
+      run: |
+        # needs.*.result hides failures allowed by continue-on-error, so read
+        # the job and step results from the API.
+        failed="$(gh api --paginate \
+          "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" \
+          --jq '.jobs[]
+                | select(.name | endswith("Zephyr main)"))
+                | select(.conclusion != "success"
+                         or any(.steps[]; .conclusion == "failure"))
+                | "- [\(.name)](\(.html_url))"')"
+        if [ -z "$failed" ]; then
+          echo "Zephyr main passed."
+          exit 0
+        fi
+
+        body="$(printf '%s\n\n%s\n\n%s\n' \
+          "These jobs failed against Zephyr \`main\` in [this run]($RUN_URL):" \
+          "$failed" \
+          "Supported Zephyr releases are reported separately by the run result.")"
+        number="$(gh issue list --state open --limit 500 --json number,title \
+          --jq "map(select(.title == \"$TITLE\")) | .[0].number // empty")"
+        if [ -n "$number" ]; then
+          gh issue comment "$number" --body "$body"
+        else
+          gh issue create --title "$TITLE" --body "$body"
+        fi

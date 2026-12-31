@@ -26,9 +26,26 @@ samples/flatcc_monster/      Schema-generated Monster example
 ```
 
 Upstream FlatCC is a **pinned git submodule**, so builds are reproducible.
-The pin tracks the upstream **v0.6.3** release tag (`5037998`, July 2026),
-which includes the fixes previously consumed from `main` (e.g. aligned-alloc
-failure handling, verifier hardening) plus a verifier offset fix.
+The pin is the upstream
+[**v0.6.4**](https://github.com/dvidelabs/flatcc/releases/tag/v0.6.4) release.
+The submodule only ever points at an official FlatCC release tag.
+
+## Zephyr compatibility
+
+| Zephyr series | Tested releases |
+|---|---|
+| 4.5 | v4.5.0, v4.5.1 |
+| 4.4 | v4.4.0, v4.4.1, v4.4.2, v4.4.3 |
+
+The module follows
+[Zephyr's support window](https://docs.zephyrproject.org/latest/releases/index.html),
+starting with Zephyr 4.4. Zephyr 4.5 needs CMake 3.28 or newer.
+
+Pull requests and pushes to `main` build and run the samples on `native_sim`
+with the latest patch of each series. Release pull requests (`release/*`
+branches) use every supported release. Weekly and manual runs add Zephyr
+`main`, which is allowed to fail. The versions under test are listed in
+[`.github/zephyr-versions.json`](.github/zephyr-versions.json).
 
 ## Using from a west workspace (recommended)
 
