@@ -41,10 +41,11 @@ The module follows
 [Zephyr's support window](https://docs.zephyrproject.org/latest/releases/index.html),
 starting with Zephyr 4.4. Zephyr 4.5 needs CMake 3.28 or newer.
 
-Pull requests and pushes to `main` build and run the samples on `native_sim`
-with the latest patch of each series. Release pull requests (`release/*`
-branches) use every supported release. Weekly and manual runs add Zephyr
-`main`, which is allowed to fail. The versions under test are listed in
+Pull requests and pushes to `main` build and run the samples on `native_sim`,
+and build them for the nRF52840 DK, with the latest patch of each series.
+Release pull requests (`release/*` branches) use every supported release.
+Weekly and manual runs add Zephyr `main`, which is allowed to fail. The
+versions under test are listed in
 [`.github/zephyr-versions.json`](.github/zephyr-versions.json).
 
 ## Using from a west workspace (recommended)

@@ -18,4 +18,5 @@ tests:
         - "PASS"
     platform_allow:
       - native_sim
+      - nrf52840dk/nrf52840
     timeout: 20
