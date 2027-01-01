@@ -101,8 +101,10 @@ jobs:
       ZEPHYR_REVISION: ${{ matrix.zephyr }}
 
     steps:
-    - name: Checkout repository
+    - name: Checkout repository (with upstream flatcc submodule)
       uses: actions/checkout@v4
+      with:
+        submodules: true
 
     - name: Set up Zephyr workspace
       run: |
