@@ -88,11 +88,58 @@ jobs:
         path: twister-out/
         retention-days: 14
 
+  hardware_build:
+    name: Hardware build gate (nRF52840 DK, Zephyr ${{ matrix.zephyr }})
+    runs-on: ubuntu-latest
+    needs: zephyr_versions
+    continue-on-error: ${{ matrix.zephyr == 'main' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        zephyr: ${{ fromJSON(needs.zephyr_versions.outputs.versions) }}
+    env:
+      ZEPHYR_REVISION: ${{ matrix.zephyr }}
+
+    steps:
+    - name: Checkout repository (with upstream flatcc submodule)
+      uses: actions/checkout@v4
+      with:
+        submodules: true
+
+    - name: Set up Zephyr workspace
+      run: |
+        python3 -m pip install --user --upgrade pip
+        python3 -m pip install --user west
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+        west init -m https://github.com/zephyrproject-rtos/zephyr \
+          --mr "$ZEPHYR_REVISION" .west-zephyr
+        cd .west-zephyr
+        west update --narrow -o=--depth=1
+        west zephyr-export
+        python3 -m pip install --user -r zephyr/scripts/requirements.txt
+
+        echo "ZEPHYR_BASE=$GITHUB_WORKSPACE/.west-zephyr/zephyr" >> "$GITHUB_ENV"
+
+    - name: Install Zephyr SDK (arm-zephyr-eabi)
+      env:
+        # Anonymous GitHub API requests hit the shared runner rate limit.
+        GITHUB_TOKEN: ${{ github.token }}
+      run: |
+        cd "$GITHUB_WORKSPACE/.west-zephyr"
+        west sdk install -t arm-zephyr-eabi \
+          --personal-access-token "$GITHUB_TOKEN"
+
+    - name: Build samples for nrf52840dk
+      run: |
+        python3 "$ZEPHYR_BASE/scripts/twister" -T samples \
+          -p nrf52840dk/nrf52840 -v --inline-logs
+
   # Zephyr main may fail without failing the run, so report it as an issue.
   report_zephyr_main:
     name: Report Zephyr main failures
     runs-on: ubuntu-latest
-    needs: [samples]
+    needs: [samples, hardware_build]
     if: >-
       !cancelled() &&
       (github.event_name == 'schedule' ||
